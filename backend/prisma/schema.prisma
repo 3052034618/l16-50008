@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  TRIAL_EXPIRED
+  PENDING_SETUP
+}
+
+enum BillingTier {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+model Tenant {
+  id              String        @id @default(cuid())
+  name            String
+  subdomain       String        @unique
+  customDomain    String?       @unique
+  schemaName      String        @unique
+  status          TenantStatus  @default(PENDING_SETUP)
+  billingTier     BillingTier   @default(FREE)
+  trialEndsAt     DateTime?
+  primaryColor    String        @default("#3b82f6")
+  secondaryColor  String        @default("#6366f1")
+  logoUrl         String?
+  companyName     String?
+  contactEmail    String
+  freeApiCalls    Int           @default(10000)
+  overagePricePer1k Decimal     @default(0.50)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  members         TenantMember[]
+  invitations     Invitation[]
+  apiUsage        ApiUsage[]
+  invoices        Invoice[]
+  auditLogs       AuditLog[]
+
+  @@index([subdomain])
+  @@index([status])
+}
+
+model TenantMember {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  role      Role     @default(MEMBER)
+  joinedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+model Invitation {
+  id         String           @id @default(cuid())
+  tenantId   String
+  email      String
+  role       Role             @default(MEMBER)
+  token      String           @unique
+  status     InvitationStatus @default(PENDING)
+  invitedBy  String
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([email])
+  @@index([token])
+}
+
+model ApiUsage {
+  id          String   @id @default(cuid())
+  tenantId    String
+  date        DateTime @db.Date
+  apiEndpoint String
+  callCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, date, apiEndpoint])
+  @@index([tenantId, date])
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  tenantId      String
+  invoiceNumber String        @unique
+  billingPeriod String
+  totalApiCalls Int           @default(0)
+  freeCallsUsed Int           @default(0)
+  overageCalls  Int           @default(0)
+  amount        Decimal       @default(0) @db.Decimal(10, 2)
+  status        InvoiceStatus @default(DRAFT)
+  issuedAt      DateTime?
+  dueDate       DateTime?
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items         InvoiceItem[]
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([billingPeriod])
+}
+
+model InvoiceItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  description String
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  amount      Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  userId     String?
+  userEmail  String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  timestamp  DateTime @default(now())
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, timestamp])
+  @@index([tenantId, action])
+  @@index([userId])
+}

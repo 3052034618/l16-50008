@@ -1,0 +1,19 @@
+{
+  "name": "multitenant-saas-platform",
+  "version": "1.0.0",
+  "description": "Multi-tenant SaaS Application Framework",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace backend run start:dev",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "build:backend": "npm --workspace backend run build",
+    "build:frontend": "npm --workspace frontend run build",
+    "prisma:generate": "npm --workspace backend run prisma:generate",
+    "prisma:migrate": "npm --workspace backend run prisma:migrate"
+  },
+  "author": "SaaS Platform Team"
+}
